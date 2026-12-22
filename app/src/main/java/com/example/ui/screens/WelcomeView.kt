@@ -22,10 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Icon
@@ -301,5 +301,5 @@ private fun topicVisuals(key: TopicKey): Pair<ImageVector, Color> = when (key) {
     TopicKey.HEALTH -> Icons.Rounded.Favorite to HealthAccent
     TopicKey.AGRICULTURE -> Icons.Rounded.Eco to FarmAccent
     TopicKey.COMMERCE -> Icons.Rounded.Storefront to TradeAccent
-    TopicKey.LEARNING -> Icons.Rounded.MenuBook to LearnAccent
+    TopicKey.LEARNING -> Icons.AutoMirrored.Rounded.MenuBook to LearnAccent
 }
