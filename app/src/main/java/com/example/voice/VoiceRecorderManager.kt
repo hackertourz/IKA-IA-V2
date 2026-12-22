@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -64,11 +65,13 @@ data class AudioDiagnostics(
     val activeFrameRatio: Float = 0f,
     val totalSamples: Long = 0L,
     val hasValidHeader: Boolean,
-    val isMicMuted: Boolean = false
+    val isMicMuted: Boolean = false,
+    val isClientSilenced: Boolean = false
 ) {
     /** True when the captured PCM waveform genuinely contains audible voice-level energy. */
     val hasRealVoiceSignal: Boolean
         get() = !isMicMuted &&
+            !isClientSilenced &&
             totalSamples > 0L &&
             peakAmplitude >= 600 &&
             rmsDb >= -44.0 &&
@@ -83,7 +86,11 @@ data class AudioDiagnostics(
         val sec = durationMs / 1000.0
         val headerTag = if (hasValidHeader) "wav:ok" else "wav:bad"
         val voicePct = (activeFrameRatio * 100f).toInt().coerceIn(0, 100)
-        val muteTag = if (isMicMuted) " · MIC_MUTED" else ""
+        val muteTag = when {
+            isClientSilenced -> " · MIC_SILENCED_BY_OS"
+            isMicMuted -> " · MIC_MUTED"
+            else -> ""
+        }
         val modelPart = if (!modelUsed.isNullOrBlank()) " · $modelUsed" else ""
         return "%.1f KB · %.1fs · %dHz %s · %s · peak:%d · %.0fdB · voice:%d%%%s%s".format(
             kb,
@@ -225,6 +232,8 @@ class VoiceRecorderManager(private val context: Context) {
     private var lastReadErrorCode: Int? = null
     @Volatile
     private var captureExceptionDetail: String? = null
+    @Volatile
+    private var clientSilencedByOs = false
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
@@ -293,6 +302,7 @@ class VoiceRecorderManager(private val context: Context) {
                 activeChunks = 0
                 lastReadErrorCode = null
                 captureExceptionDetail = null
+                clientSilencedByOs = false
                 isCapturing.set(true)
                 _isRecording.value = true
                 _elapsedMs.value = 0L
@@ -408,8 +418,20 @@ class VoiceRecorderManager(private val context: Context) {
                             byteBuffer.putShort(shortBuffer[i])
                         }
                         val bytesThisChunk = readCount * 2
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !clientSilencedByOs) {
+                            val silenced = runCatching {
+                                record.activeRecordingConfiguration?.isClientSilenced == true
+                            }.getOrDefault(false)
+                            if (silenced) {
+                                clientSilencedByOs = true
+                                Log.w(TAG, "AudioRecord client silenced by OS (another app may hold mic): id=$recordingId")
+                            }
+                        }
                         if (pcmBytesWritten + bytesThisChunk + WAV_HEADER_SIZE > MAX_INLINE_AUDIO_BYTES) {
                             maxDurationTriggered = true
+                            scope.launch(Dispatchers.Main) {
+                                onMaxDurationReached(recordingId)
+                            }
                             break
                         }
                         out.write(byteBuffer.array(), 0, bytesThisChunk)
@@ -573,7 +595,8 @@ class VoiceRecorderManager(private val context: Context) {
                 activeFrameRatio = activeRatio,
                 totalSamples = totalSamples,
                 hasValidHeader = hasHeader,
-                isMicMuted = micMuted
+                isMicMuted = micMuted,
+                isClientSilenced = clientSilencedByOs
             )
 
             Log.d(

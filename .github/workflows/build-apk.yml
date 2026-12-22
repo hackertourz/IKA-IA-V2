@@ -88,11 +88,34 @@ jobs:
             echo "::warning::app/google-services.json not found. Build will continue (WARN mode), but Firebase AI Logic calls require it."
           fi
 
+      - name: Verify Firebase configuration & package alignment
+        run: |
+          if [ -f "app/google-services.json" ]; then
+            python3 -c '
+          import json, sys
+          data = json.load(open("app/google-services.json"))
+          pkgs = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in data.get("client", [])]
+          expected = "com.aistudio.ikaia.bmkmlq"
+          assert expected in pkgs, f"Package mismatch: expected {expected}, found {pkgs}"
+          print("Firebase google-services.json OK:", data.get("project_info", {}).get("project_id"), expected)
+          '
+          else
+            echo "::warning::app/google-services.json missing — set GOOGLE_SERVICES_JSON secret for Firebase AI."
+          fi
+          if [ -f "app/src/main/res/values/firebase_applet_config.xml" ] && grep -q "recaptcha_site_key" app/src/main/res/values/firebase_applet_config.xml; then
+            echo "App Check recaptcha_site_key resource OK."
+          else
+            echo "::warning::recaptcha_site_key not found in app/src/main/res/values/firebase_applet_config.xml."
+          fi
+
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: |
+          ./gradlew :app:assembleDebug --no-daemon
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

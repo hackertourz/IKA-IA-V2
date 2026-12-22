@@ -626,6 +626,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                     is AudioTranscriptionOutcome.UnclearSpeech -> {
                         val micMuted = diagnostics?.isMicMuted == true
+                        val clientSilenced = diagnostics?.isClientSilenced == true
                         val hasVoice = diagnostics?.hasRealVoiceSignal == true
                         val looksSilent = diagnostics?.looksSilent == true
                         val diagLine = buildString {
@@ -634,6 +635,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             if (!outcome.finishReason.isNullOrBlank()) append(" · finish:${outcome.finishReason}")
                         }
                         val message = when {
+                            clientSilenced -> if (language == AppLanguage.BAMBARA) {
+                                "App wɛrɛ bɛ ka mikro minɛ (silenced by OS). Aw ye app tɔw datugu ka seginkanni kɛ."
+                            } else {
+                                "Une autre application occupe le microphone (coupé par Android). Fermez-la, réenregistrez ou écrivez."
+                            }
                             micMuted -> if (language == AppLanguage.BAMBARA) {
                                 "Mikro datugulen don (muet). Aw ye mikro da ka seginkanni kɛ, wala sɛbɛnni kɛ."
                             } else {
@@ -675,9 +681,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             outcome.blockReason?.let { "block:$it" }
                         ).joinToString(" · ").ifBlank { "no_text_returned" }
                         val micMuted = diagnostics?.isMicMuted == true
+                        val clientSilenced = diagnostics?.isClientSilenced == true
                         val looksSilent = diagnostics?.looksSilent == true
                         val diagLine = "${diagnostics?.toSummary(outcome.modelUsed) ?: outcome.modelUsed} · $reasonTag"
                         val message = when {
+                            clientSilenced -> if (language == AppLanguage.BAMBARA) {
+                                "App wɛrɛ bɛ ka mikro minɛ (OS silenced), jaabi gansan bɔra ($reasonTag). Aw ye app tɔw datugu."
+                            } else {
+                                "Microphone occupé/coupé par Android et réponse vide ($reasonTag). Fermez les autres apps audio ou écrivez."
+                            }
                             micMuted -> if (language == AppLanguage.BAMBARA) {
                                 "Mikro datugulen don (muet), jaabi gansan bɔra ($reasonTag). Aw ye mikro da ka seginkanni kɛ."
                             } else {

@@ -133,7 +133,19 @@ fun IkaChatScreen(
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             viewModel.startVoiceRecording()
         } else {
-            val notice = if (uiState.language == AppLanguage.BAMBARA) {
+            val activity = context as? android.app.Activity
+            val permanentlyDenied = activity != null &&
+                !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity,
+                    Manifest.permission.RECORD_AUDIO
+                )
+            val notice = if (permanentlyDenied) {
+                if (uiState.language == AppLanguage.BAMBARA) {
+                    "Mikro sira datugulen don. Aw ye telefɔni Labɛn > Applications > IKA IA > Autorisations > Microphone da."
+                } else {
+                    "Microphone bloqué. Ouvrez Paramètres > Applications > IKA IA > Autorisations > Microphone pour l'activer."
+                }
+            } else if (uiState.language == AppLanguage.BAMBARA) {
                 "Aw ye mikro sira di IKA IA ma ka se ka kuma."
             } else {
                 "Autorisez le microphone pour parler directement avec IKA IA."

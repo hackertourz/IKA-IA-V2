@@ -83,5 +83,9 @@ class AudioDiagnosticsUnitTest {
         val muted = voice.copy(isMicMuted = true)
         assertFalse(muted.hasRealVoiceSignal)
         assertTrue(muted.toSummary().contains("MIC_MUTED"))
+
+        val silenced = voice.copy(isClientSilenced = true)
+        assertFalse(silenced.hasRealVoiceSignal)
+        assertTrue(silenced.toSummary().contains("MIC_SILENCED_BY_OS"))
     }
 }
