@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">IKA IA</string>
+    <string name="brand_location">Bamako · Mali</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_ika_logo">IKA IA</string>
+    <string name="cd_open_history">Ouvrir l\'historique</string>
+    <string name="cd_new_chat">Nouvelle conversation</string>
+    <string name="cd_switch_language">Changer de langue</string>
+    <string name="cd_mic_button">Enregistrer un message vocal</string>
+    <string name="cd_send_message">Envoyer le message</string>
+    <string name="cd_play_voice">Écouter la réponse</string>
+    <string name="cd_stop_voice">Arrêter la lecture audio</string>
+    <string name="cd_copy_message">Copier le message</string>
+    <string name="cd_translate_message">Traduire la réponse</string>
+    <string name="cd_delete_conversation">Supprimer la conversation</string>
+    <string name="cd_stop_recording">Envoyer l\'enregistrement vocal</string>
+    <string name="cd_cancel_recording">Annuler l\'enregistrement vocal</string>
+    <string name="cd_text_size">Changer la taille du texte</string>
+    <string name="cd_auto_speak">Activer la lecture vocale automatique</string>
+    <string name="cd_close_drawer">Fermer le menu</string>
+    <string name="cd_clear_error">Fermer l\'erreur</string>
+</resources>

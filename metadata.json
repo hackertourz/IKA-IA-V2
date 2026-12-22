@@ -1,0 +1,6 @@
+{
+  "name": "IKA IA",
+  "description": "Assistant IA conversationnel en bambara et français pour le Mali",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
