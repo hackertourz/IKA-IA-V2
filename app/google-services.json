@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1091775747368",
+    "project_id": "ika-ia",
+    "storage_bucket": "ika-ia.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1091775747368:android:e56232f0fe5f0d1603ec1d",
+        "android_client_info": {
+          "package_name": "com.aistudio.ikaia.bkmklq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBf9Uhn6DiSQM1LX81c9bUgykFqn20XGm8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1091775747368:android:b68f2137b097f36d03ec1d",
+        "android_client_info": {
+          "package_name": "com.aistudio.ikaia.bmkmlq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBf9Uhn6DiSQM1LX81c9bUgykFqn20XGm8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
