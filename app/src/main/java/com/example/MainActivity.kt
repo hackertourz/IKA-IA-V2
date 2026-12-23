@@ -18,8 +18,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Configure Firebase App Check with launch intent before any UI, ViewModels, or AI calls.
-        configureAppCheck(this, intent)
+        // Initialize Firebase and install the appropriate App Check provider before UI and AI calls.
+        configureAppCheck(this)
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
