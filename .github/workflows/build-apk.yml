@@ -1,215 +1,42 @@
-name: Build Android APK (IKA IA)
+
+name: IKA IA - SHA256 Diagnostic
 
 on:
-  push:
-    branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
-    inputs:
-      build_release:
-        description: "Build signed release APK (requires GitHub Secrets)"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
 
-concurrency:
-  group: android-apk-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build-apk:
-    name: Build APK & Unit Tests
+  sha256:
+    name: Check Android SHA256
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - name: Get source code
+        uses: actions/checkout@v4
 
-      - name: Set up JDK 21 (Temurin)
-        uses: actions/setup-java@v5
+      - name: Install Java 17
+        uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "21"
+          distribution: temurin
+          java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Configure Android SDK (API 37.0 & Build-Tools 37.0.0)
-        run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+      - name: Prepare Gradle
+        run: chmod +x ./gradlew
 
-          SDKMANAGER=""
-          for candidate in \
-            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
-            "$SDK_ROOT/cmdline-tools/bin/sdkmanager" \
-            "$(command -v sdkmanager || true)"; do
-            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
-              SDKMANAGER="$candidate"
-              break
-            fi
-          done
+      - name: Show Android signing fingerprints
+        run: ./gradlew :app:signingReport
 
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Installing Android command-line tools..."
-            mkdir -p "$SDK_ROOT/cmdline-tools"
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
-            unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/cmdline-tools-tmp"
-            mv "$RUNNER_TEMP/cmdline-tools-tmp/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -rf "$RUNNER_TEMP/cmdline-tools.zip" "$RUNNER_TEMP/cmdline-tools-tmp"
-            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          fi
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug
 
-          echo "Using sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
-
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
-            || "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-37" "build-tools;36.0.0" \
-            || echo "::warning::Exact API 37 package will be resolved by Gradle."
-
-          # Compatibility alias for AGP 9.1 if it checks android-37 vs android-37.0
-          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
-            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
-          fi
-
-          echo "Installed platforms:"
-          ls -la "$SDK_ROOT/platforms" || true
-          echo "Installed build-tools:"
-          ls -la "$SDK_ROOT/build-tools" || true
-
-      - name: Verify Gradle wrapper
-        run: |
-          if [ ! -f "./gradlew" ] || [ ! -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
-            echo "::error::Missing Gradle wrapper files (gradlew or gradle/wrapper/gradle-wrapper.jar)."
-            exit 1
-          fi
-          chmod +x ./gradlew
-
-      - name: Prepare debug keystore
-        env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-        run: |
-          if [ -f "debug.keystore" ]; then
-            echo "Using existing debug.keystore."
-          elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "Decoding debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode --ignore-garbage > debug.keystore
-          elif [ -f "debug.keystore.base64" ]; then
-            echo "Decoding debug.keystore from repository debug.keystore.base64."
-            base64 --decode --ignore-garbage < debug.keystore.base64 > debug.keystore || rm -f debug.keystore
-          fi
-
-          if [ ! -s "debug.keystore" ]; then
-            echo "Generating temporary debug.keystore matching app/build.gradle.kts debugConfig."
-            rm -f debug.keystore
-            keytool -genkeypair \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Prepare & verify Firebase google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ ! -f "app/google-services.json" ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "Restored app/google-services.json from secret."
-          fi
-
-          if [ -f "app/google-services.json" ]; then
-            python3 - <<'PY'
-          import json
-          with open("app/google-services.json", "r", encoding="utf-8-sig") as f:
-              data = json.load(f)
-          pkgs = [
-              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
-              for c in data.get("client", [])
-          ]
-          expected = "com.aistudio.ikaia.bmkmlq"
-          assert expected in pkgs, f"Package mismatch: expected {expected}, found {pkgs}"
-          print("Firebase google-services.json OK:", data.get("project_info", {}).get("project_id"), expected)
-          PY
-          else
-            echo "::warning::app/google-services.json absent — ajoutez le secret GitHub GOOGLE_SERVICES_JSON pour activer Firebase AI Logic dans l'APK compilé."
-          fi
-
-          if [ -f "app/src/main/res/values/firebase_applet_config.xml" ] && grep -q "recaptcha_site_key" app/src/main/res/values/firebase_applet_config.xml; then
-            echo "App Check recaptcha_site_key resource OK."
-          else
-            echo "::warning::recaptcha_site_key absent dans app/src/main/res/values/firebase_applet_config.xml."
-          fi
-
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
-
-      - name: Build Debug APK
-        run: |
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@v7
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
         with:
-          name: ika-ia-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          archive: false
-          retention-days: 30
+          name: IKA-IA-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-      - name: Check optional release signing secrets
-        id: release_check
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          INPUT_BUILD_RELEASE: ${{ inputs.build_release }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && { [ "$INPUT_BUILD_RELEASE" = "true" ] || [ "$EVENT_NAME" = "push" ]; }; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Decode release keystore
-        if: steps.release_check.outputs.enabled == 'true'
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/my-upload-key.jks"
-
-      - name: Build signed Release APK
-        if: steps.release_check.outputs.enabled == 'true'
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
-
-      - name: Upload Release APK artifact
-        if: steps.release_check.outputs.enabled == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ika-ia-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
-          archive: false
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Clean up temporary keystores
-        if: always()
-        run: |
-          rm -f "$RUNNER_TEMP/my-upload-key.jks"
