@@ -3,6 +3,9 @@ name: IKA IA - SHA256 Diagnostic
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
